@@ -160,4 +160,4 @@ done
 unset vagrant_completion
 
 
-export CASTOR_LOCAL_STDIO_INSTEAD_OF_PTY=1
+export CASTOR_STDIO_INHERITED=1
