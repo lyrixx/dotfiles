@@ -83,6 +83,7 @@ packages=(
     tree            # Prints a directory tree
     ttyd            # Shares a terminal in the browser: vhs records with it
     vim             # Editor: Ubuntu only ships vim-tiny
+    wl-clipboard    # wl-copy and wl-paste: the Wayland clipboard from the terminal
     xsel            # Reads and writes the X clipboard from the terminal
 
     # Search in the terminal
