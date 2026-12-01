@@ -219,12 +219,31 @@ function is_own_stack {
     local stack=$1 worktree=$2 name working_dir
 
     [[ $stack != *' '* ]] || return 1
-    name=$(basename "$worktree" | tr '[:upper:]' '[:lower:]')
-    [[ $stack == *-"$name" || $stack == *-"$(slugify "$name")" ]] || return 1
+    name=$(basename "$worktree")
+    ends_with_name "$stack" "$name" || return 1
 
     while IFS= read -r working_dir; do
         [[ $working_dir/ == "$worktree"/* ]] || return 1
     done < <(docker ps --all --filter "label=com.docker.compose.project=$stack" --format '{{.Label "com.docker.compose.project.working_dir"}}')
+}
+
+# Letters and digits only: each slugger drops or replaces separators its own
+# way (slug() of Castor turns "php-8.6" into "php86", slugify into "php-8-6")
+function ends_with_name {
+    local suffix=$1 name
+    name=$(alnum "$2")
+    [[ -n $name ]] || return 1
+
+    while [[ $suffix == *-* ]]; do
+        suffix=${suffix#*-}
+        [[ $(alnum "$suffix") != "$name" ]] || return 0
+    done
+
+    return 1
+}
+
+function alnum {
+    tr '[:upper:]' '[:lower:]' <<<"$1" | tr -cd 'a-z0-9'
 }
 
 function castor_has_task {
