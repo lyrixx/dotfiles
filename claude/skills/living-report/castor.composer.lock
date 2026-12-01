@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5841e974acaa7081b10c3535b4d3add4",
+    "content-hash": "6fec6582624f4a65d3923f7e98ebb6c2",
     "packages": [
         {
             "name": "dflydev/dot-access-data",
@@ -440,7 +440,7 @@
         },
         {
             "name": "symfony/deprecation-contracts",
-            "version": "v3.7.1",
+            "version": "v3.8.1",
             "type": "metapackage",
             "extra": {
                 "castor": {
@@ -460,7 +460,7 @@
         },
         {
             "name": "symfony/polyfill-mbstring",
-            "version": "v1.43.0",
+            "version": "v1.43.3",
             "type": "metapackage",
             "extra": {
                 "castor": {
@@ -480,7 +480,7 @@
         },
         {
             "name": "symfony/yaml",
-            "version": "v8.1.9",
+            "version": "v8.2.0",
             "type": "metapackage",
             "extra": {
                 "castor": {
@@ -577,5 +577,5 @@
     "prefer-lowest": false,
     "platform": {},
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

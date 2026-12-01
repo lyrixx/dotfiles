@@ -4,7 +4,7 @@
     "type": "castor-project",
     "require": {
         "league/commonmark": "^2.10",
-        "symfony/yaml": "^8.1",
+        "symfony/yaml": "^8.2",
         "twig/twig": "^3.30"
     },
     "autoload": {
