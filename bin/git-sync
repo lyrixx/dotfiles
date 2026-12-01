@@ -2,7 +2,7 @@
 
 # Brings the current branch up to date, then removes the worktrees and the
 # branches that are done: merged into a default branch (master, main, develop
-# or a version like 8.2), a branch without a commit of its own too, or whose
+# or a version like 8.2 or 3.x), a branch without a commit of its own too, or whose
 # upstream is gone (a squashed PR).
 #
 #   git sync                    fetch, rebase, then both cleanups
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # Keep in sync with gh-extensions/gh-work/gh-work
-default_branches='^(master|main|develop|[0-9]+[.][0-9]+)$'
+default_branches='^(master|main|develop|[0-9]+[.]([0-9]+|x))$'
 min_worktree_age_in_minutes=60
 
 function main {
