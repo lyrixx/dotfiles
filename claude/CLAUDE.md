@@ -4,7 +4,8 @@ Règles de collaboration, valables partout. Les règles techniques sont dans `ru
 
 - `code.md` : écriture de code, tous langages ;
 - `docs.md` : documentation et ADR ;
-- `tooling.md` : Git (worktrees, remote), fichiers temporaires, tâches Castor et CLI ;
+- `tooling.md` : Git (worktrees, remote), fichiers temporaires, tâches Castor et CLI, sessions
+  Claude en arrière-plan et Remote Control ;
 - `php.md` / `front.md` : spécifiques au langage.
 
 ## Réponses : 40 % plus courtes que le réflexe
