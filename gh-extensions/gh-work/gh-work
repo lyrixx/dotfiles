@@ -2511,6 +2511,20 @@ final readonly class Workspace
             $transcriptsByUrl[$url][$transcript] = $transcript;
         }
 
+        // A session moved to a worktree leaves a stub there, with its pr-link
+        // but no cwd, a few milliseconds newer than the transcript it resumes from
+        $transcripts = array_merge(...array_values($transcriptsByUrl));
+        if ([] !== $transcripts) {
+            $withCwd = finishedProcess([
+                'rg', '--no-config', '--no-ignore', '--files-with-matches', '--fixed-strings', '"cwd":"', ...array_values($transcripts),
+            ])->getOutput();
+            $withCwd = array_flip(array_filter(explode("\n", $withCwd)));
+            $transcriptsByUrl = array_filter(array_map(
+                static fn (array $transcripts) => array_intersect_key($transcripts, $withCwd),
+                $transcriptsByUrl,
+            ));
+        }
+
         return new PullRequestLinks(array_map(array_values(...), $transcriptsByUrl));
     }
 
