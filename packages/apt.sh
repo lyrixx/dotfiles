@@ -112,6 +112,7 @@ packages=(
     nautilus-image-converter    # Files: resize or rotate images in bulk
 
     # Desktop applications
+    claude-desktop       # Claude Desktop (beta)
     code                 # Visual Studio Code
     dropbox              # Dropbox: its daemon updates itself in ~/.dropbox-dist
     google-chrome-stable # Google Chrome
@@ -148,6 +149,9 @@ fi
 sudo install -d -m 755 /etc/apt/keyrings
 
 # apt reads a key as armored or binary from its extension: .asc or .gpg
+# The claude-desktop package leaves this file alone, since it lacks its marker
+# line: no rewrite, and no unattended-upgrades snippet in /etc/apt/apt.conf.d
+add_repository claude-desktop.list https://downloads.claude.ai/claude-desktop/key.asc /etc/apt/keyrings/claude-desktop.asc
 add_repository cloudflared.sources https://pkg.cloudflare.com/cloudflare-public-v2.gpg /etc/apt/keyrings/cloudflared.gpg
 add_repository docker.sources https://download.docker.com/linux/ubuntu/gpg /etc/apt/keyrings/docker.asc
 # Same line and key as the dropbox package writes on every upgrade
