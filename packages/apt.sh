@@ -66,6 +66,7 @@ packages=(
     virtualbox-7.2        # VirtualBox, the hypervisor of Vagrant
 
     # Hosted services
+    clever-tools    # clever: Clever Cloud CLI
     cloudflared     # Cloudflare Tunnel: exposes a local service through Cloudflare
     gh              # GitHub CLI
     ngrok           # Exposes a local port on a public URL
@@ -152,6 +153,7 @@ sudo install -d -m 755 /etc/apt/keyrings
 # The claude-desktop package leaves this file alone, since it lacks its marker
 # line: no rewrite, and no unattended-upgrades snippet in /etc/apt/apt.conf.d
 add_repository claude-desktop.list https://downloads.claude.ai/claude-desktop/key.asc /etc/apt/keyrings/claude-desktop.asc
+add_repository clever-tools.sources https://clever-tools.clever-cloud.com/gpg/cc-nexus-deb.public.gpg.key /etc/apt/keyrings/clever-tools.asc
 add_repository cloudflared.sources https://pkg.cloudflare.com/cloudflare-public-v2.gpg /etc/apt/keyrings/cloudflared.gpg
 add_repository docker.sources https://download.docker.com/linux/ubuntu/gpg /etc/apt/keyrings/docker.asc
 # Same line and key as the dropbox package writes on every upgrade

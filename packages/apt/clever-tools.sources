@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://nexus.clever-cloud.com/repository/deb
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/clever-tools.asc
