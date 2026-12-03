@@ -58,6 +58,7 @@ change : la description dit pourquoi, et seulement ce que le diff ne montre pas.
 - Les commentaires GitHub (réponse à une review, à une issue…) suivent la même règle : une ou deux
   phrases, sauf nécessité.
 - Un projet peut imposer plus court encore : sa règle l'emporte.
+- Le ton (langue, formules, emoji) est dans le skill `github-voice` : le charger avant d'écrire.
 
 ### Images sur GitHub
 

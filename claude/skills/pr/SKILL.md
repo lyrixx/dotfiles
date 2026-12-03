@@ -31,7 +31,8 @@ Précision de l'utilisateur : $ARGUMENTS
    et ne l'édite pas. Signale seulement si le commit rend sa description fausse.
 
    Sinon, `gh pr create --draft`, avec le modèle du projet s'il en a un. La description suit la
-   section « Publication » de mon `CLAUDE.md` : courte, le pourquoi plutôt que le quoi.
+   section « Publication » de mon `CLAUDE.md` : courte, le pourquoi plutôt que le quoi, dans le ton
+   du skill `github-voice`.
 
 6. **Surveiller la CI.** `gh pr checks --watch` en arrière-plan, pour rendre la main pendant
    l'attente. `no checks reported` juste après la création ne prouve rien : réessaie une minute plus
