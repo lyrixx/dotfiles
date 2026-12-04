@@ -55,6 +55,17 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/fix-session-title.sh",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
