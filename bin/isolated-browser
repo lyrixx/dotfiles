@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+
+# Firefox in a throwaway Docker container, to open a dubious site: blank
+# profile on every launch, no access to the host's files, only the Wayland
+# socket is shared, the internet is reachable but not my machine nor my local
+# network. No sound, no GPU, downloads are lost when the window closes.
+#
+# Limits: Docker denies user namespaces, so Firefox's own sandbox runs
+# degraded, and the container shares the host's kernel: a browser exploit
+# followed by a kernel exploit gets out.
+#
+# # Usage
+# $ isolated-browser [url]
+
+set -euo pipefail
+
+image=isolated-browser
+
+dockerfile=$(cat <<'DOCKERFILE'
+FROM debian:trixie-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+        firefox-esr \
+        fonts-liberation2 \
+        fonts-noto-color-emoji \
+        nftables \
+    && rm -rf /var/lib/apt/lists/*
+
+# The profile is new on every launch: skip the first-run pages.
+COPY <<"JSON" /etc/firefox/policies/policies.json
+{
+    "policies": {
+        "DisableTelemetry": true,
+        "DontCheckDefaultBrowser": true,
+        "OverrideFirstRunPage": "",
+        "OverridePostUpdatePage": ""
+    }
+}
+JSON
+
+# Only the internet: no private, link-local, CGNAT (Tailscale) nor multicast
+# address. The host is 172.17.0.1, so it is blocked too.
+COPY <<"NFT" /etc/isolated-browser.nft
+table inet isolation {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 } reject
+        ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } reject
+    }
+}
+NFT
+
+# Starts as root to load the rules, then runs the command with my uid and no
+# capability left, nor any way to get one back: the browser cannot undo the
+# rules.
+COPY --chmod=755 <<"SH" /usr/local/bin/entrypoint
+#!/bin/sh
+set -eu
+nft -f /etc/isolated-browser.nft
+exec setpriv --reuid="$BROWSER_UID" --regid="$BROWSER_GID" --clear-groups \
+    --inh-caps=-all --bounding-set=-all -- "$@"
+SH
+ENTRYPOINT ["/usr/local/bin/entrypoint"]
+DOCKERFILE
+)
+
+# Rebuilt from scratch once a day, so that the browser gets its security
+# updates, and when the Dockerfile above changes.
+version="$(date +%F)-$(sha256sum <<<"$dockerfile" | cut -c1-12)"
+if [[ $(docker image inspect -f '{{index .Config.Labels "isolated-browser.version"}}' "$image" 2>/dev/null) != "$version" ]]; then
+    docker build --label isolated-browser.version="$version" --no-cache --pull -t "$image" - <<<"$dockerfile"
+    docker image prune -f --filter label=isolated-browser.version >/dev/null
+fi
+
+uid=$(id -u)
+gid=$(id -g)
+
+# The browser runs with my uid: the Wayland socket only accepts its owner. The
+# DNS is public, since the host's one may be on the blocked local network.
+# Capabilities, for the entrypoint only: NET_ADMIN loads the rules, SET* drop
+# the privileges, and KILL lets docker-init, still root, forward Ctrl-C to the
+# browser.
+exec docker run --rm --init \
+    --cap-add KILL \
+    --cap-add NET_ADMIN \
+    --cap-add SETGID \
+    --cap-add SETPCAP \
+    --cap-add SETUID \
+    --cap-drop ALL \
+    --dns 1.1.1.1 \
+    --dns 8.8.8.8 \
+    --env BROWSER_GID="$gid" \
+    --env BROWSER_UID="$uid" \
+    --env HOME=/home/browser \
+    --env MOZ_ENABLE_WAYLAND=1 \
+    --env WAYLAND_DISPLAY=wayland-0 \
+    --env XDG_RUNTIME_DIR="/run/user/$uid" \
+    --read-only \
+    --security-opt no-new-privileges \
+    --shm-size 2g \
+    --tmpfs "/home/browser:uid=$uid,gid=$gid,mode=0700" \
+    --tmpfs "/run/user/$uid:uid=$uid,gid=$gid,mode=0700" \
+    --tmpfs /tmp \
+    --volume "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY:/run/user/$uid/wayland-0" \
+    "$image" firefox-esr "$@"
