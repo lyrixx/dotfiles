@@ -2,7 +2,9 @@
 
 # Copy ~/.claude/settings.json into the dotfiles, without what must not be
 # committed:
-#  * autoMode: project specific, may describe private infrastructure
+#  * autoMode: project specific, may describe private infrastructure. What
+#    holds in every project is in auto-mode.json, for the cloud and a new
+#    laptop: keep it in sync with the same entries of ~/.claude/settings.json
 #  * rtk hook and permission: added by `rtk init -g`
 
 cd "$(dirname "$0")"

@@ -99,7 +99,8 @@ function setup_claude_code {
         --skill security-audit --global --agent claude-code --yes
 
     if [[ ! -f ~/.claude/settings.json ]]; then
-        cp $DOTFILES/claude/settings.json ~/.claude/settings.json
+        jq --slurpfile auto_mode $DOTFILES/claude/auto-mode.json '.autoMode = $auto_mode[0]' \
+            $DOTFILES/claude/settings.json > ~/.claude/settings.json
     fi
 
     mise exec -- rtk init -g --auto-patch

@@ -31,10 +31,16 @@ function main {
     fetch rules/tooling.md
     chmod +x ~/.claude/hooks/block-claude-attribution.sh
 
+    # The rules of the auto mode classifier that hold in every project: the
+    # rest of the autoMode of my laptop describes private infrastructure
+    local auto_mode
+    auto_mode=$(curl -fsSL --max-time 30 "$BASE_URL/auto-mode.json")
+
     # Only what makes sense away from this laptop: no herdr hook, no status
     # line, no local path
-    curl -fsSL --max-time 30 "$BASE_URL/settings.json" | jq --arg git_email "$git_email" --arg git_name "$git_name" '{
+    curl -fsSL --max-time 30 "$BASE_URL/settings.json" | jq --arg git_email "$git_email" --arg git_name "$git_name" --argjson auto_mode "$auto_mode" '{
         attribution,
+        autoMode: $auto_mode,
         effortLevel,
         env: {
             GIT_AUTHOR_EMAIL: $git_email,
