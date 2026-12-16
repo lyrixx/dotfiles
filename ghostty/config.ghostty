@@ -14,6 +14,10 @@ keybind = ctrl+enter=unbind
 # copies on mouse selection already, see herdr/config.toml
 keybind = ctrl+shift+c=copy_to_clipboard:mixed
 
+# A new window opens in ~, not in the folder of the last focused window, which
+# changes with every cd. Tabs and splits still inherit it
+window-inherit-working-directory = false
+
 # Over SSH, TERM=xterm-256color: servers do not know xterm-ghostty, Backspace
 # and clear break there. No ssh-terminfo: it installs it in the ~/.terminfo of
 # the SSH user only, readline breaks after a sudo -sHu
