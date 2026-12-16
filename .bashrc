@@ -74,6 +74,14 @@ export EDITOR=`/usr/bin/which vim`
 
 export JQ_COLORS="0;90:0;37:0;37:0;37:0;32:1;37:1;37:1;33"
 
+# Image thumbnails in Claude Code. It draws them only in a terminal it
+# recognises as Ghostty or Kitty, and Herdr answers "libghostty" to its
+# question: forced there, since Herdr passes kitty images on to Ghostty
+export CLAUDE_CODE_IMAGE_THUMBNAILS=1
+if [[ ${TERM_PROGRAM-} == herdr ]]; then
+    export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1
+fi
+
 # 0 : normal, 1 : bold, 4 underline, nothing : background
 NoColor="\[\e[0m\]"
 Black="\[\e[00;30m\]"
