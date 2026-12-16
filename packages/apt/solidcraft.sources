@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://apt.solidcraft.io
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/solidcraft.asc

@@ -120,6 +120,7 @@ packages=(
     google-chrome-stable # Google Chrome
     signal-desktop       # Signal
     slack-desktop        # Slack
+    solidcraft           # SolidCraft: parametric 3D CAD
     spotify-client       # Spotify
     transmission         # BitTorrent client
 
@@ -174,6 +175,8 @@ add_repository signal-desktop.sources https://updates.signal.org/desktop/apt/key
 # their sources have no signed-by, so apt trusts those keys too. The keys below
 # are only needed until the first install.
 add_repository slack.list https://packagecloud.io/slacktechnologies/slack/gpgkey /etc/apt/trusted.gpg.d/slack.asc
+# The key is armored despite its .gpg URL, add_repository doesn't dearmor it
+add_repository solidcraft.sources https://apt.solidcraft.io/solidcraft.gpg /etc/apt/keyrings/solidcraft.asc
 # Spotify changes its key every year, under a new URL: https://www.spotify.com/download/linux/
 add_repository spotify.list https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc /etc/apt/trusted.gpg.d/spotify.asc
 add_repository symfony-cli.sources https://dl.cloudsmith.io/public/symfony/stable/gpg.99CEF8A62216B73D.key /etc/apt/keyrings/symfony-cli.asc

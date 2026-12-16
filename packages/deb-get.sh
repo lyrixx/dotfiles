@@ -27,5 +27,4 @@ sudo install -m 644 "$DIR"/deb-get/* /etc/deb-get/99-local.d/
 deb-get install \
     appimagelauncher \
     balena-etcher \
-    fastflowlm \
-    solidcraft
+    fastflowlm
