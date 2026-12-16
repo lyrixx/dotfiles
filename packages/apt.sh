@@ -79,6 +79,7 @@ packages=(
     redis-tools     # redis-cli and redis-benchmark, without the Redis server
 
     # Terminal
+    chafa           # Shows images in the terminal, like cat: kitty protocol in Ghostty
     ghostty         # GPU-accelerated terminal emulator
     tmux            # Terminal multiplexer
     tree            # Prints a directory tree
