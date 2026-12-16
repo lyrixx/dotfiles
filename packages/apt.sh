@@ -116,6 +116,7 @@ packages=(
     claude-desktop       # Claude Desktop (beta)
     code                 # Visual Studio Code
     dropbox              # Dropbox: its daemon updates itself in ~/.dropbox-dist
+    filezilla            # FTP and SFTP client
     google-chrome-stable # Google Chrome
     signal-desktop       # Signal
     slack-desktop        # Slack
