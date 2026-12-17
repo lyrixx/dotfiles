@@ -102,6 +102,7 @@ packages=(
     lm-sensors      # sensors: temperatures and fans
     ncdu            # Disk usage explorer
     rocm-smi        # Load, memory and temperature of the AMD GPU, like nvidia-smi
+    steam-devices   # udev rules for gamepads, needed by the Steam Flatpak
 
     # Network
     cifs-utils      # Mounts Windows and Samba shares: mount -t cifs

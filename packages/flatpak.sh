@@ -10,4 +10,5 @@ sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flat
 sudo flatpak install -y --noninteractive flathub \
     com.bambulab.BambuStudio \
     com.orcaslicer.OrcaSlicer \
+    com.valvesoftware.Steam \
     org.raspberrypi.rpi-imager
