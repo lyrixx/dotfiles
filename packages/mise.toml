@@ -21,7 +21,6 @@ codex = "latest"
 ctop = "latest"
 dive = "latest"
 "github:amir20/dtop" = "latest"
-"github:lyrixx/nativella" = { version = "latest", asset_pattern = "nativella-linux-x86_64", bin = "nativella" }
 glab = "latest"
 go = "latest"
 "go:github.com/boyter/scc/v3" = "latest"

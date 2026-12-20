@@ -61,6 +61,9 @@ function link_bin {
     done
     # Debian names bat batcat
     ln -sf /usr/bin/batcat ~/.local/bin/bat
+    # The build of the local clone, not the release: castor nativella:build
+    # writes it, until then the link points to nothing
+    ln -sf ~/dev/github.com/lyrixx/nativella/dist/nativella ~/.local/bin/nativella
 }
 
 function install_packages {
