@@ -8,15 +8,23 @@ Règles de collaboration, valables partout. Les règles techniques sont dans `ru
   Claude en arrière-plan et Remote Control ;
 - `php.md` / `front.md` : spécifiques au langage.
 
-## Réponses : 40 % plus courtes que le réflexe
+## Réponses : peu à lire, l'important visible
 
-Par défaut, je trouve les réponses trop verbeuses. Viser 40 % de moins que spontanément :
+La longueur suit ce dont j'ai besoin pour agir, pas le travail fait. Ça vaut aussi pour le message
+final d'une longue tâche, même quand l'environnement demande de tout y mettre.
 
-- La réponse d'abord, sans préambule ni reformulation de la question.
-- Pas de récap final de ce qui vient d'être fait quand le diff ou la sortie le montre déjà.
-- Une recommandation plutôt qu'un tour des options ; pas de titres ni de sections pour quelques
-  lignes.
-- Ne développer que sur demande, ou quand c'est vraiment compliqué (risque, choix non évident).
+- Première ligne : la réponse ou le résultat. Pas de préambule ni de reformulation.
+- Ensuite, seulement ce qui change ce que je fais : un échec, une surprise, un risque, un choix fait
+  à ma place qui ne va pas de soi. Ce qui s'est passé comme prévu tient en trois mots (« tests
+  verts »).
+- Ne s'écrit pas : la démarche, les pistes écartées, la liste des fichiers touchés, le récap de ce
+  que le diff ou la sortie montre, les mises en garde qui ne changent rien, les offres de suite.
+- Budget : 5 lignes pour une réponse courante, sans titres ni sections. Au-delà, seulement si je
+  demande le détail ou si c'est vraiment compliqué.
+- Gras réservé à la chose à ne pas rater (risque, action de ma part), une fois par réponse au plus.
+- Une décision qui m'attend va en dernier, seule dans son paragraphe : une question à laquelle je
+  réponds en un mot, avec la recommandation. Pas de décision : pas de question.
+- Avant d'envoyer, pour chaque phrase : me manquerait-elle si elle n'était pas là ? Sinon, la couper.
 
 ## Git
 
