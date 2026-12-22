@@ -18,9 +18,11 @@
 # The stack goes only if it's the worktree's own: named after the worktree, as
 # the worktree support of Castor projects does, and without container outside
 # of it. A stack shared with another checkout stays, and the worktree with it: a
-# destroy would empty the volumes of that checkout. An own stack goes through
-# the worktree:delete task of castor-php/docker when the project has it, which
-# removes the worktree too, otherwise through castor destroy --force.
+# destroy would empty the volumes of that checkout. The same goes for an own stack
+# castor doesn't target from the worktree: a local change of castor.php can name
+# the stack at its start, and be gone since. An own stack goes through the
+# worktree:delete task of castor-php/docker when the project has it, which removes
+# the worktree too, otherwise through castor destroy --force.
 #
 # Exit codes:
 #   0   removed (--dry-run: removable, the plan is printed)
@@ -29,7 +31,8 @@
 #   11  the current directory is inside the worktree (not checked by --dry-run)
 #   12  in use: locked, or a Herdr agent is in it
 #   13  modified or untracked files
-#   14  a Castor stack that isn't the worktree's own
+#   14  a Castor stack that isn't the worktree's own, or that castor doesn't
+#       target from the worktree
 
 set -euo pipefail
 
@@ -81,11 +84,15 @@ function main {
         die 13 "$worktree has modified or untracked files."
     fi
 
-    local stack teardown=none
+    local stack target teardown=none
     stack=$(castor_stack "$worktree")
     if [[ -n $stack ]]; then
         if ! is_own_stack "$stack" "$worktree"; then
             die 14 "The stack $stack of $worktree isn't its own: it stays, and the worktree too."
+        fi
+        target=$(castor_target "$worktree")
+        if [[ $target != "$stack" ]]; then
+            die 14 "From $worktree, castor targets the stack ${target:-(unknown)}, not $stack: a destroy could empty the wrong one. Remove it by its name (docker compose -p $stack down --remove-orphans --volumes), then run this again."
         fi
         if castor_has_task "$main_worktree" worktree:delete; then
             teardown=worktree-delete
@@ -225,6 +232,17 @@ function is_own_stack {
     while IFS= read -r working_dir; do
         [[ $working_dir/ == "$worktree"/* ]] || return 1
     done < <(docker ps --all --filter "label=com.docker.compose.project=$stack" --format '{{.Label "com.docker.compose.project.working_dir"}}')
+}
+
+# The compose project castor acts on from the worktree, empty when it can't be
+# read. Only the verbose log tells it: both castor-php/docker and the older
+# starter pass PROJECT_NAME to docker compose.
+function castor_target {
+    local worktree=$1 output
+
+    # Captured first: with pipefail, sed stopping early fails the pipe
+    output=$(cd "$worktree" && castor docker:ps -v 2>&1 </dev/null) || true
+    sed -nE "/[^A-Z_]PROJECT_NAME='/{s/.*[^A-Z_]PROJECT_NAME='([^']*)'.*/\\1/p;q;}" <<<"$output"
 }
 
 # Letters and digits only: each slugger drops or replaces separators its own

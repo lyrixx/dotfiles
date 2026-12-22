@@ -34,7 +34,7 @@ ne comptent alors pas. Ne refais pas ses vérifications à la main.
    - PR mergée, même SHA, dans un worktree lié : `git worktree-drop --dry-run --ignore-own-session
      <chemin>` décide. `0` : `à nettoyer`, avec ce qu'il dit de la stack. `12` : `session active`,
      ou `verrou orphelin` si le processus du verrou n'existe plus. `13` : `modifs locales`. `14` :
-     `stack partagée`.
+     `stack partagée`, ou `castor vise une autre stack` quand son message le dit.
 
 3. **Montrer le tableau.** Branche, worktree, PR, verdict. Aucune ligne `à nettoyer` : dis-le et
    arrête-toi. Les autres lignes sont là pour info, sans question.
