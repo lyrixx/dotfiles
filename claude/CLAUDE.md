@@ -105,5 +105,3 @@ Ce qui marche : un « Hello, » puis de la prose à la première personne, des p
 faits précis (noms, chiffres), les ratés dits sans détour (« Tout n'a pas marché du premier
 coup. ») et une fin sobre (« Je vous montre ça quand vous voulez. »). Le skill `writing:unslop`
 aide à retirer les tics d'IA d'un brouillon.
-
-@RTK.md

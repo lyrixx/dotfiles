@@ -106,7 +106,8 @@ function setup_claude_code {
             $DOTFILES/claude/settings.json > ~/.claude/settings.json
     fi
 
-    mise exec -- rtk init -g --auto-patch
+    # --hook-only: otherwise it adds an @RTK.md import to CLAUDE.md
+    mise exec -- rtk init -g --hook-only --auto-patch
 }
 
 function setup_dnsmasq {
