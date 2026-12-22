@@ -26,6 +26,14 @@ final d'une longue tâche, même quand l'environnement demande de tout y mettre.
   réponds en un mot, avec la recommandation. Pas de décision : pas de question.
 - Avant d'envoyer, pour chaque phrase : me manquerait-elle si elle n'était pas là ? Sinon, la couper.
 
+## Vérifications : une fois suffit
+
+- Lancer une fois les tests de ce qui a changé, puis une fois la suite complète à la fin.
+- Pas de benchmark, pas de comparaison avant/après, pas de tests verts relancés, sauf si je le
+  demande.
+- Exception : pour un bug difficile à reproduire ou un changement risqué (une migration, par
+  exemple), vérifier autant que nécessaire.
+
 ## Git
 
 Ne jamais créer de commit ni pousser vers un remote sans que je le demande explicitement. Attendre
