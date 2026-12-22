@@ -49,7 +49,9 @@ PR visée : $ARGUMENTS (à défaut, celle de la branche courante)
      des SHA ci-dessus vaut vérification.
    - Branche distante : seulement si `delete_branch_on_merge` est faux et que `isCrossRepository`
      est faux, `git push origin --delete <branche>`.
-   - Worktree principal, s'il est sur la branche par défaut : `git sync`. Sinon, `git fetch`.
+   - Worktree principal, s'il est sur la branche par défaut : `git fetch --prune`, puis
+     `git merge --ff-only`. Sinon, `git fetch`. Pas `git sync` : il supprime aussi les autres
+     branches et worktrees terminés, même avec des commits hors PR.
 
 5. **Conclure.** `gh pr list --base <branche>` : s'il reste des PR empilées sur cette branche,
    signale-les sans les rebaser. Termine par une ligne : PR mergée et ce qui a été nettoyé.
