@@ -9,7 +9,7 @@ Le rapport est un fichier YAML, la seule source : on ne modifie jamais le HTML �
 tâche Castor le rend en HTML à côté du YAML, et c'est ce HTML qu'on publie avec l'outil Artifact,
 toujours depuis le même chemin pour garder la même URL.
 
-Le générateur calcule ce qu'on tenait avant à la main : les compteurs (résumé sous le chapeau,
+Le générateur calcule lui-même les compteurs (résumé sous le chapeau,
 « 3 ouverts sur 27 », « 15/15 décidées », PR par état), le grisé et la case cochée des éléments
 faits, l'ordre (les ouverts d'abord, puis les faits, chaque groupe dans l'ordre du fichier), la date
 de mise à jour, les espaces insécables, et les liens vers GitHub et entre éléments.
@@ -91,7 +91,7 @@ $R report:mentions  <yaml> "log injector"                   # la prose encore ou
    changement venu d'ailleurs : chaque phrase doit rester vraie à la date du jour. Réécrire ce qui
    a changé, au passé si c'est fini ; un élément qui a beaucoup bougé se réécrit en son état
    actuel, l'historique condensé. Le YAML entier ne se relit que sur demande : il est long, et les
-   liens couvrent ce qu'on oubliait.
+   liens couvrent le reste.
 3. Un élément fini ne disparaît jamais : `done` et une note qui dit ce qui s'est passé. Il passe en
    gris, après les ouverts. Un « à faire » qu'on ne fera pas (abandonné, repris ailleurs) ne se
    marque pas fait : `report:drop`, sa puce devient « Écarté ».
@@ -236,8 +236,8 @@ todo:
 - Chaque PR ou issue liée à un « à faire » se voit en puce après son texte, avec son état :
   « Issue ouverte #1218 », « Mergée #1234 ». Celles de `done_when`, `report:sync` les ajoute ; une
   PR ou une issue liée sans le fermer (celle qu'il vérifie, celle d'un « à faire » qu'il attend, une
-  voisine), l'écrire à la main en `{info: '#N'}`, et `report:sync` y met l'état. Le texte n'a plus
-  besoin de la citer comme simple renvoi (« … : #1220. »).
+  voisine), l'écrire à la main en `{info: '#N'}`, et `report:sync` y met l'état. Inutile de la
+  citer en plus dans le texte comme simple renvoi (« … : #1220. »).
 - `status.next` et chaque ligne de `status.waiting` : un texte, ou `{todo: <id>, text: …}`. La
   ligne liée quitte l'encadré quand son « à faire » est fait ; si c'est `next`, la commande demande
   la suivante.
@@ -271,7 +271,7 @@ todo:
 
 ## Mise en page
 
-Le gabarit (`templates/`) reprend le style des rapports précédents : une colonne, chapeau et
-résumé, puis les sections dans l'ordre du fichier. L'ordre habituel : le plan ou le tableau
-thématique, les enquêtes, « À décider », « À faire de ton côté », branches et PR, points de
-vigilance. Pas de section « Sous-agents » ni « État de ton environnement ».
+Le gabarit (`templates/`) : une colonne, chapeau et résumé, puis les sections dans l'ordre du
+fichier. L'ordre habituel : le plan ou le tableau thématique, les enquêtes, « À décider », « À faire
+de ton côté », branches et PR, points de vigilance. Le rapport parle du chantier, pas de la session
+qui l'écrit (sous-agents, environnement).
