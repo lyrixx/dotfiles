@@ -18,7 +18,8 @@ et toutes les sessions.
 
 - Tout fichier hors du code, intermédiaire ou produit pour moi (copies, requêtes, scripts jetables,
   exports, comptes rendus…), va dans le `.claude/tmp/` du projet courant, à la racine du dépôt.
-  Jamais dans `~/.claude/tmp/` quand la session tourne dans un projet.
+  Jamais dans `~/.claude/tmp/` quand la session tourne dans un projet. Un skill qui écrit ailleurs
+  par défaut (ex. `security-audit`) se configure, il ne décide pas de l'emplacement.
 - `~/.claude/tmp/` seulement quand la session ne tourne dans aucun projet.
 - Ces fichiers ne sont pas à commiter (sauf demande explicite) : `.claude/tmp` est dans l'exclude
   global de Git.
