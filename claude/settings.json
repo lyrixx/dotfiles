@@ -92,6 +92,7 @@
   "skipWorkflowUsageWarning": true,
   "theme": "auto",
   "autoCompactEnabled": true,
+  "cleanupPeriodDays": 365,
   "switchModelsOnFlag": true,
   "remoteControlAtStartup": true
 }
