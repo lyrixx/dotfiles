@@ -70,6 +70,7 @@ packages=(
     cloudflared     # Cloudflare Tunnel: exposes a local service through Cloudflare
     gh              # GitHub CLI
     ngrok           # Exposes a local port on a public URL
+    stripe          # Stripe CLI: forwards webhooks to a local project, triggers test events
     terraform       # Infrastructure as code
 
     # Local web development
@@ -181,6 +182,7 @@ add_repository slack.list https://packagecloud.io/slacktechnologies/slack/gpgkey
 add_repository solidcraft.sources https://apt.solidcraft.io/solidcraft.gpg /etc/apt/keyrings/solidcraft.asc
 # Spotify changes its key every year, under a new URL: https://www.spotify.com/download/linux/
 add_repository spotify.list https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc /etc/apt/trusted.gpg.d/spotify.asc
+add_repository stripe.list https://packages.stripe.dev/api/security/keypair/stripe-cli-gpg/public /etc/apt/keyrings/stripe.asc
 add_repository symfony-cli.sources https://dl.cloudsmith.io/public/symfony/stable/gpg.99CEF8A62216B73D.key /etc/apt/keyrings/symfony-cli.asc
 add_repository virtualbox.sources https://www.virtualbox.org/download/oracle_vbox_2016.asc /etc/apt/keyrings/virtualbox.asc
 # The code package rewrites this file on every upgrade, with its own copy of the key
