@@ -1,0 +1,570 @@
+#!/usr/bin/python3
+
+# Dictation on the NPU, nothing leaves the laptop: writes what I say where the
+# cursor is, in any application. It goes to the clipboard when no text field has
+# the focus. In the top bar, a red dot shows that it listens, and an orange one
+# that it writes the last words.
+#
+# The text is first a draft, underlined: the whole passage is transcribed again
+# as I speak, because a sentence cut at a pause gets wrong words and capitals.
+# A long pause ends the passage, then its text doesn't change anymore.
+#
+# The first call listens, a second one stops: it is made for a keyboard
+# shortcut, see setup_dictate in install.sh.
+#
+# To write in the other applications, it becomes the IBus input method (the
+# "keyboard") for as long as it listens. IBus is what GNOME talks to: wtype
+# doesn't work there, and ydotool needs root.
+#
+# /usr/bin/python3 and not the one of mise: it is the one with python3-gi.
+
+import array
+import collections
+import fcntl
+import io
+import math
+import os
+import queue
+import signal
+import subprocess
+import sys
+import threading
+import time
+import wave
+
+import gi
+
+gi.require_version('IBus', '1.0')
+from gi.repository import Gio, GLib, GLibUnix, IBus
+
+MODEL = 'cohere-transcribe2:nano'
+MODEL_DIR = os.path.join(GLib.get_user_config_dir(), 'flm/models/Cohere-Transcribe-2.0-Nano-NPU2')
+# Not the default port of flm, to live next to a server started by hand
+URL = 'http://127.0.0.1:52626'
+
+# The model detects the language, but it hears Japanese or English in a word or
+# two: under this duration, it is told that I speak French
+LANGUAGE = 'fr'
+MIN_DETECTION_IN_MS = 4_000
+
+RATE = 16000
+FRAME_IN_MS = 30
+FRAME_IN_BYTES = RATE * FRAME_IN_MS // 1000 * 2
+
+# A passage ends at a long pause. The model reads 35 seconds at most, so that a
+# short pause is enough once the passage gets long.
+LONG_PAUSE_IN_MS = 3_000
+SHORT_PAUSE_IN_MS = 500
+LONG_PASSAGE_IN_MS = 20_000
+MAX_PASSAGE_IN_MS = 30_000
+# A new draft comes this often, and as soon as I stop talking
+DRAFT_INTERVAL_IN_MS = 1_000
+BREATH_IN_MS = 300
+# Shorter than that, it is a click or a cough: the model could make up words
+MIN_SPEECH_IN_MS = 210
+# Kept before the first loud frame: the start of a word is often quiet
+LEAD_IN_MS = 300
+# Added before the sound: the model may skip a first word that comes too early
+PADDING_IN_MS = 500
+
+SPEECH_ABOVE_NOISE_IN_DB = 6
+QUIET_ROOM_IN_DB = -60
+
+# When I forget to stop it, it must not type what is said in the room
+MAX_SILENCE_IN_MS = 60_000
+MAX_DURATION_IN_MS = 600_000
+
+
+def level_in_db(frame):
+    samples = array.array('h', frame)
+    mean_square = sum(sample * sample for sample in samples) / len(samples)
+
+    return 10 * math.log10(mean_square / 32768**2) if mean_square else -100
+
+
+class Passage:
+    """The sound that has no final text yet."""
+
+    def __init__(self):
+        # The last 10 seconds. It starts as a quiet room, to hear the first word.
+        self.recent_levels = collections.deque([QUIET_ROOM_IN_DB] * 10, maxlen=10_000 // FRAME_IN_MS)
+        self.frames = []
+        self.levels = []
+        self.submitted_count = 0
+        self.silence_in_ms = 0
+
+    def add(self, frame):
+        level = level_in_db(frame)
+        self.recent_levels.append(level)
+        self.frames.append(frame)
+        self.levels.append(level)
+        self.silence_in_ms = 0 if level > self.threshold() else self.silence_in_ms + FRAME_IN_MS
+        self.trim()
+
+    def drop(self, count):
+        """Forgets the first frames, their text is final."""
+        del self.frames[:count]
+        del self.levels[:count]
+        self.submitted_count = 0
+        self.trim()
+
+    def trim(self):
+        """Forgets the silence before the first word."""
+        if self.submitted_count == 0 and self.speech_in_ms() == 0:
+            extra = max(len(self.frames) - LEAD_IN_MS // FRAME_IN_MS, 0)
+            del self.frames[:extra]
+            del self.levels[:extra]
+
+    def is_over(self):
+        duration_in_ms = len(self.frames) * FRAME_IN_MS
+        pause_in_ms = SHORT_PAUSE_IN_MS if duration_in_ms > LONG_PASSAGE_IN_MS else LONG_PAUSE_IN_MS
+
+        return self.silence_in_ms >= pause_in_ms or duration_in_ms >= MAX_PASSAGE_IN_MS
+
+    def needs_draft(self):
+        if self.speech_in_ms() < MIN_SPEECH_IN_MS or self.speech_in_ms(self.submitted_count) == 0:
+            return False
+        new_in_ms = (len(self.frames) - self.submitted_count) * FRAME_IN_MS
+
+        return new_in_ms >= DRAFT_INTERVAL_IN_MS or self.silence_in_ms >= BREATH_IN_MS
+
+    def speech_in_ms(self, start=0):
+        # With the threshold of now: the noise is better known than at the start
+        threshold = self.threshold()
+
+        return sum(FRAME_IN_MS for level in self.levels[start:] if level > threshold)
+
+    def threshold(self):
+        noise = sorted(self.recent_levels)[len(self.recent_levels) // 10]
+
+        return max(noise, QUIET_ROOM_IN_DB) + SPEECH_ABOVE_NOISE_IN_DB
+
+
+class Transcriber:
+    def __init__(self):
+        self.server = subprocess.Popen(
+            ['flm', 'serve', '--asr', MODEL, '--port', URL.rpartition(':')[2]],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+    def warm_up(self):
+        """The first transcription takes 2 more seconds: spend them while I speak."""
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            # Before curl: another program on this port must not get my voice
+            if self.server.poll() is not None:
+                break
+            if subprocess.run(['curl', '-fs', '--max-time', '2', '-o', '/dev/null', f'{URL}/v1/models']).returncode == 0:
+                self.transcribe(b'')
+                return
+            time.sleep(0.1)
+
+        raise RuntimeError('The transcription server did not start, try: flm validate')
+
+    def transcribe(self, sound):
+        file = io.BytesIO()
+        with wave.open(file, 'wb') as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(RATE)
+            wav.writeframes(bytes(RATE * PADDING_IN_MS // 1000 * 2) + sound)
+
+        duration_in_ms = len(sound) * 1000 // (RATE * 2)
+        result = subprocess.run(
+            [
+                'curl', '-fsS', '--max-time', '60',
+                '-F', 'file=@-;filename=passage.wav',
+                '-F', f'model={MODEL}',
+                '-F', f'language={LANGUAGE if duration_in_ms < MIN_DETECTION_IN_MS else ""}',
+                '-F', 'response_format=text',
+                f'{URL}/v1/audio/transcriptions',
+            ],
+            input=file.getvalue(), capture_output=True,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f'The transcription failed: {result.stderr.decode().strip()}')
+
+        # On one line: in a chat or a terminal, a line break would send the text
+        return ' '.join(result.stdout.decode().split())
+
+    def stop(self):
+        self.server.terminate()
+
+
+class Engine(IBus.Engine):
+    __gtype_name__ = 'DictateEngine'
+
+    def __init__(self, connection, keyboard):
+        super().__init__(
+            connection=connection,
+            engine_name=Keyboard.NAME,
+            has_focus_id=True,
+            object_path='/org/freedesktop/IBus/Engine/Dictate',
+        )
+        self.keyboard = keyboard
+
+    def do_focus_in_id(self, object_path, client):
+        # "fake" is what IBus focuses when no text field is
+        self.keyboard.focused_engine = None if client == 'fake' else self
+
+    def do_focus_out_id(self, object_path):
+        self.keyboard.on_focus_lost()
+
+    def do_reset(self):
+        # The cursor moved, after a click for instance
+        self.keyboard.keep_draft()
+
+    def do_process_key_event(self, keyval, keycode, state):
+        is_modifier = IBus.KEY_Shift_L <= keyval <= IBus.KEY_Hyper_R or keyval == IBus.KEY_ISO_Level3_Shift
+        # With Super, it is a shortcut of GNOME, such as the one that stops me
+        ignored = IBus.ModifierType.RELEASE_MASK | IBus.ModifierType.SUPER_MASK | IBus.ModifierType.MOD4_MASK
+        if not is_modifier and not state & ignored:
+            # Before the key: Enter must send the draft too
+            self.keyboard.write_draft()
+            if keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter):
+                self.keyboard.needs_space = False
+
+        return False
+
+
+class Factory(IBus.Factory):
+    __gtype_name__ = 'DictateFactory'
+
+    def __init__(self, connection, keyboard):
+        super().__init__(connection=connection, object_path=IBus.PATH_FACTORY)
+        self.connection = connection
+        self.keyboard = keyboard
+
+    def do_create_engine(self, name):
+        return Engine(self.connection, self.keyboard)
+
+
+class Keyboard:
+    NAME = 'dictate'
+
+    def __init__(self, on_draft_final):
+        self.on_draft_final = on_draft_final
+        self.draft = ''
+        self.draft_kept_at = -math.inf
+        self.may_have_lost_draft = False
+        self.focused_engine = None
+        # Between two passages
+        self.needs_space = False
+        self.previous_name = None
+
+        IBus.init()
+        self.bus = IBus.Bus()
+        if not self.bus.is_connected():
+            raise RuntimeError('IBus is not running.')
+
+    def plug(self):
+        previous = self.bus.get_global_engine()
+        # Without an engine, after a dictate that got killed, the dead keys are
+        # broken (^ then e gives e). This one is the default of IBus, it fits
+        # all the layouts.
+        self.previous_name = previous.get_name() if previous else 'xkb:us::eng'
+
+        self.factory = Factory(self.bus.get_connection(), self)
+        component = IBus.Component(
+            name='org.freedesktop.IBus.Dictate', description='Dictation', version='1', license='MIT',
+            author='', homepage='', command_line='', textdomain='',
+        )
+        component.add_engine(IBus.EngineDesc(
+            name=self.NAME, longname='Dictate', description='Dictation', language='', license='MIT',
+            author='', icon='', layout='default',
+        ))
+        self.bus.register_component(component)
+        # Not the blocking call: IBus waits for our main loop to create the engine
+        self.bus.set_global_engine_async(self.NAME, -1, None, None)
+
+    def show_draft(self, text):
+        if self.focused_engine is None:
+            return
+        self.draft = text
+        text = self.space(text)
+        # Commit: GNOME writes the draft for good when the focus or the cursor moves
+        self.focused_engine.update_preedit_text_with_mode(
+            IBus.Text.new_from_string(text), len(text), text != '', IBus.PreeditFocusMode.COMMIT,
+        )
+
+    def keep_draft(self):
+        """GNOME has just written the draft for good."""
+        if draft := self.draft:
+            self.draft = ''
+            self.draft_kept_at = time.monotonic()
+            self.needs_space = True
+            self.on_draft_final(draft)
+
+    def on_focus_lost(self):
+        self.keep_draft()
+        # The reset that keeps the draft comes just before. GTK applications,
+        # such as Ghostty, drop the draft when another window gets the focus.
+        if time.monotonic() - self.draft_kept_at < 0.5:
+            self.may_have_lost_draft = True
+        self.focused_engine = None
+        self.needs_space = False
+
+    def write_draft(self):
+        if draft := self.draft:
+            self.write(draft)
+            self.on_draft_final(draft)
+
+    def write(self, text):
+        """Returns false when no text field has the focus."""
+        if self.focused_engine is None:
+            return False
+        if self.draft:
+            self.show_draft('')
+        self.focused_engine.commit_text(IBus.Text.new_from_string(self.space(text)))
+        self.needs_space = True
+
+        return True
+
+    def space(self, text):
+        return f' {text}' if self.needs_space and text else text
+
+    def unplug(self):
+        """IBus drops the current engine when we disconnect, even if it isn't
+        ours anymore: the previous one can only be restored afterwards. Not with
+        `ibus engine`, it also changes the layout of the X11 applications."""
+        connection = self.bus.get_connection()
+        connection.flush_sync()
+        connection.close_sync()
+
+        flags = Gio.DBusConnectionFlags
+        Gio.DBusConnection.new_for_address_sync(
+            IBus.get_address(), flags.AUTHENTICATION_CLIENT | flags.MESSAGE_BUS_CONNECTION, None, None,
+        ).call_sync(
+            IBus.SERVICE_IBUS, IBus.PATH_IBUS, IBus.INTERFACE_IBUS, 'SetGlobalEngine',
+            GLib.Variant('(s)', (self.previous_name,)), None, Gio.DBusCallFlags.NONE, -1, None,
+        )
+
+
+class TrayIcon:
+    """A StatusNotifierItem, shown by the AppIndicator extension of Ubuntu until we exit."""
+
+    PATH = '/StatusNotifierItem'
+    INTERFACE = 'org.kde.StatusNotifierItem'
+    RED = (0xE0, 0x1B, 0x24)
+    ORANGE = (0xFF, 0x78, 0x00)
+    SIZE = 32
+
+    def __init__(self):
+        self.color = None
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+    def show(self, color):
+        is_new = self.color is None
+        self.color = color
+        if not is_new:
+            self.bus.emit_signal(None, self.PATH, self.INTERFACE, 'NewIcon', None)
+            return
+
+        properties = {'Category': 's', 'IconPixmap': 'a(iiay)', 'Id': 's', 'Menu': 'o', 'Status': 's', 'Title': 's'}
+        interface = Gio.DBusNodeInfo.new_for_xml(
+            f'<node><interface name="{self.INTERFACE}">'
+            + ''.join(f'<property name="{name}" type="{type_}" access="read"/>' for name, type_ in properties.items())
+            + '<signal name="NewIcon"/></interface></node>'
+        ).interfaces[0]
+        self.bus.register_object_with_closures2(self.PATH, interface, None, self.get_property, None)
+        self.bus.call(
+            'org.kde.StatusNotifierWatcher', '/StatusNotifierWatcher', 'org.kde.StatusNotifierWatcher',
+            'RegisterStatusNotifierItem', GLib.Variant('(s)', (self.PATH,)),
+            None, Gio.DBusCallFlags.NONE, -1, None, self.on_registered,
+        )
+
+    def on_registered(self, bus, result):
+        try:
+            bus.call_finish(result)
+        except GLib.Error as error:
+            print(f'No icon in the top bar: {error.message}', file=sys.stderr)
+
+    def get_property(self, bus, sender, path, interface, name):
+        return {
+            'Category': GLib.Variant('s', 'ApplicationStatus'),
+            'IconPixmap': GLib.Variant('a(iiay)', [(self.SIZE, self.SIZE, self.draw_dot())]),
+            'Id': GLib.Variant('s', 'dictate'),
+            # There is none, but the extension shows no icon without this property
+            'Menu': GLib.Variant('o', '/NoMenu'),
+            'Status': GLib.Variant('s', 'Active'),
+            'Title': GLib.Variant('s', 'Dictate'),
+        }[name]
+
+    def draw_dot(self):
+        """In ARGB, with a soft edge."""
+        center = (self.SIZE - 1) / 2
+        radius = self.SIZE * 0.4
+        pixels = bytearray()
+        for y in range(self.SIZE):
+            for x in range(self.SIZE):
+                opacity = min(max(radius - math.hypot(x - center, y - center) + 0.5, 0), 1)
+                pixels += bytes((round(255 * opacity), *self.color))
+
+        return bytes(pixels)
+
+
+class Dictation:
+    """Everything runs in the main loop, but the reading of the microphone and
+    the calls to the server."""
+
+    def __init__(self):
+        self.loop = GLib.MainLoop()
+        self.tray_icon = TrayIcon()
+        self.passage = Passage()
+        # Changes when the current passage does: a transcription may come too late
+        self.passage_number = 0
+        self.draft_count = 0
+        self.jobs = queue.Queue()
+        self.is_transcribing = False
+        self.is_listening = True
+        self.duration_in_ms = 0
+        self.texts = []
+        self.not_written = []
+        self.error = None
+
+    def run(self):
+        for signal_number in (signal.SIGINT, signal.SIGTERM, signal.SIGUSR1):
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal_number, self.stop_listening)
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, [signal.SIGUSR1])
+
+        self.recorder = subprocess.Popen(
+            ['pw-record', '--rate', str(RATE), '--channels', '1', '--format', 's16', '--raw', '-'],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            # Ctrl+C must reach stop_listening only
+            start_new_session=True,
+        )
+        self.transcriber = Transcriber()
+        self.keyboard = Keyboard(self.on_draft_final)
+        try:
+            self.keyboard.plug()
+            threading.Thread(target=self.listen, daemon=True).start()
+            threading.Thread(target=self.transcribe, daemon=True).start()
+            self.loop.run()
+            # Only after an error, the text of the last passage replaces it otherwise
+            self.keyboard.write_draft()
+        finally:
+            self.recorder.terminate()
+            self.transcriber.stop()
+            self.keyboard.unplug()
+
+        self.conclude()
+
+        return 1 if self.error else 0
+
+    def stop_listening(self):
+        self.recorder.terminate()
+
+        return GLib.SOURCE_CONTINUE
+
+    def listen(self):
+        while len(frame := self.recorder.stdout.read(FRAME_IN_BYTES)) == FRAME_IN_BYTES:
+            GLib.idle_add(self.on_frame, frame)
+        GLib.idle_add(self.on_silence_forever)
+
+    def transcribe(self):
+        try:
+            self.transcriber.warm_up()
+            while True:
+                sound, *job = self.jobs.get()
+                GLib.idle_add(self.on_text, self.transcriber.transcribe(sound), *job)
+        except RuntimeError as error:
+            self.error = str(error)
+            GLib.idle_add(self.loop.quit)
+
+    def on_frame(self, frame):
+        if self.duration_in_ms == 0:
+            self.tray_icon.show(TrayIcon.RED)
+        self.duration_in_ms += FRAME_IN_MS
+        self.passage.add(frame)
+        if self.passage.silence_in_ms >= MAX_SILENCE_IN_MS or self.duration_in_ms >= MAX_DURATION_IN_MS:
+            self.recorder.terminate()
+        self.advance()
+
+    def on_silence_forever(self):
+        self.is_listening = False
+        self.tray_icon.show(TrayIcon.ORANGE)
+        self.advance()
+
+    def advance(self):
+        if self.is_transcribing:
+            return
+        is_final = self.passage.is_over() or not self.is_listening
+        if is_final and not self.keyboard.draft and self.passage.speech_in_ms() < MIN_SPEECH_IN_MS:
+            self.passage.drop(len(self.passage.frames))
+            if not self.is_listening:
+                # Without waiting for the server, which may still be starting
+                self.loop.quit()
+        elif is_final or self.passage.needs_draft():
+            self.is_transcribing = True
+            count = self.passage.submitted_count = len(self.passage.frames)
+            self.jobs.put((b''.join(self.passage.frames), count, is_final, self.passage_number))
+
+    def on_text(self, text, count, is_final, passage_number):
+        self.is_transcribing = False
+        if passage_number == self.passage_number:
+            if is_final:
+                if not text:
+                    self.keyboard.show_draft('')
+                elif not self.keyboard.write(text):
+                    self.not_written.append(text)
+                self.start_passage(count, text)
+            else:
+                self.draft_count = count
+                self.keyboard.show_draft(text)
+        self.advance()
+
+    def on_draft_final(self, text):
+        self.start_passage(self.draft_count, text)
+
+    def start_passage(self, count, previous_text):
+        self.passage.drop(count)
+        self.passage_number += 1
+        if previous_text:
+            self.texts.append(previous_text)
+
+    def conclude(self):
+        messages = [self.error] if self.error else []
+        if self.keyboard.may_have_lost_draft:
+            messages.append(f'The focus moved during a draft, all the text is copied: {self.copy(self.texts)}')
+        elif self.not_written:
+            messages.append(f'No text field had the focus, copied: {self.copy(self.not_written)}')
+        elif not self.texts and not self.error:
+            messages.append('No speech was heard: is the microphone muted?')
+        if messages:
+            notify('\n'.join(messages))
+
+    def copy(self, texts):
+        text = ' '.join(texts)
+        subprocess.run(['wl-copy'], input=text.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        return text
+
+
+def notify(message):
+    print(message, file=sys.stderr)
+    # Critical: the only ones that GNOME shows in Do Not Disturb mode
+    subprocess.run(['notify-send', '--app-name', 'Dictate', '--urgency', 'critical', 'Dictate', message])
+
+
+def main():
+    lock = open(os.path.join(GLib.get_user_runtime_dir(), 'dictate.lock'), 'a+')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.seek(0)
+        os.kill(int(lock.read()), signal.SIGUSR1)
+        return
+    # A second call may come before run() handles its signal
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGUSR1])
+    lock.truncate(0)
+    lock.write(str(os.getpid()))
+    lock.flush()
+
+    if not os.path.isdir(MODEL_DIR):
+        notify(f'The model is missing, run: flm pull {MODEL}')
+        return 1
+
+    return Dictation().run()
+
+
+sys.exit(main())

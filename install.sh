@@ -22,6 +22,7 @@ function main {
     link_bin
     install_packages
     setup_claude_code
+    setup_dictate
     setup_dnsmasq
     setup_docker
     setup_fzf
@@ -108,6 +109,30 @@ function setup_claude_code {
 
     # --hook-only: otherwise it adds an @RTK.md import to CLAUDE.md
     mise exec -- rtk init -g --hook-only --auto-patch
+}
+
+function setup_dictate {
+    title 'Setup dictate: Super+M'
+    # Only downloads what is missing
+    flm pull cohere-transcribe2:nano > /dev/null
+
+    local schema=org.gnome.settings-daemon.plugins.media-keys
+    local path=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/dictate/
+    gsettings set "$schema.custom-keybinding:$path" name 'Dictate'
+    gsettings set "$schema.custom-keybinding:$path" command "$HOME/.local/bin/dictate"
+    gsettings set "$schema.custom-keybinding:$path" binding '<Super>m'
+
+    # GNOME opens the notifications with Super+M: the shortcut must be free
+    gsettings set org.gnome.shell.keybindings toggle-message-tray '[]'
+
+    # Added to the list, to keep the shortcuts made in the settings of GNOME
+    local paths
+    paths=$(gsettings get "$schema" custom-keybindings)
+    if [[ $paths == '@as []' ]]; then
+        gsettings set "$schema" custom-keybindings "['$path']"
+    elif [[ $paths != *"'$path'"* ]]; then
+        gsettings set "$schema" custom-keybindings "${paths%]}, '$path']"
+    fi
 }
 
 function setup_dnsmasq {
