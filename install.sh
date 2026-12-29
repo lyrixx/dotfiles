@@ -28,6 +28,7 @@ function main {
     setup_fzf
     setup_gh_extensions
     setup_ghostty
+    setup_gnome_shell
     setup_herdr
     setup_php
 }
@@ -175,6 +176,27 @@ function setup_ghostty {
     # listed in ~/.config, before the Ptyxis of Ubuntu in /usr/share/xdg-terminal-exec.
     ln -sf $DOTFILES/ghostty/xdg-terminals.list ~/.config/xdg-terminals.list
     gsettings set org.gnome.settings-daemon.plugins.media-keys terminal "['<Alt>t']"
+}
+
+function setup_gnome_shell {
+    title 'Setup GNOME Shell: link and enable the extensions'
+    mkdir -p ~/.local/share/gnome-shell/extensions
+
+    local enabled extension uuid
+    for extension in $DOTFILES/gnome-shell/extensions/*/; do
+        uuid=$(basename "$extension")
+        ln -sfn "${extension%/}" ~/.local/share/gnome-shell/extensions/"$uuid"
+
+        # Not `gnome-extensions enable`: it refuses an extension the running
+        # shell hasn't loaded, and on Wayland a new one only loads at the next
+        # login
+        enabled=$(gsettings get org.gnome.shell enabled-extensions)
+        if [[ $enabled == '@as []' ]]; then
+            gsettings set org.gnome.shell enabled-extensions "['$uuid']"
+        elif [[ $enabled != *"'$uuid'"* ]]; then
+            gsettings set org.gnome.shell enabled-extensions "${enabled%]}, '$uuid']"
+        fi
+    done
 }
 
 function setup_herdr {

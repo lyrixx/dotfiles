@@ -1,0 +1,7 @@
+{
+  "description": "Drops the \"Screenshot captured\" notification. The clipboard copy and the saved file are untouched.",
+  "name": "Mute Screenshot Notification",
+  "shell-version": ["50"],
+  "url": "https://github.com/lyrixx/dotfiles",
+  "uuid": "mute-screenshot-notification@lyrixx"
+}
